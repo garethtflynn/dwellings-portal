@@ -1367,3 +1367,6 @@ img, canvas, iframe { max-width: 100%; }
 }
 
 .settings-section, .photo { padding: 0; }
+
+.application-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+#bot-challenge { max-width: 100%; }

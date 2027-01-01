@@ -72,7 +72,7 @@ const state = {
   email: "",
   code: "",
   target: null,
-  logo: "logo.jpg",
+  logo: "/dwellingsbydesign/portal/logo.jpg",
   busy: false,
   dialog: null,
   urls: [],
@@ -94,9 +94,10 @@ const state = {
 };
 let toastTimer, signature, preview, photoObserver;
 const hash = location.hash.slice(1);
-if (/^(job|gallery|baseline-gallery|invoice)\/[a-zA-Z0-9-]{16,64}$/.test(hash))
+if (/^(job|gallery|baseline-gallery|invoice|application)\/[a-zA-Z0-9-]{16,64}$/.test(hash))
   state.target = hash;
-else if (/^(invite|reset|confirm-email)\?/.test(hash)) {
+else if (hash === "apply") state.mode = "apply";
+else if (/^(invite|reset|confirm-email|application-confirm)\?/.test(hash)) {
   const [kind, query] = hash.split("?");
   const params = new URLSearchParams(query);
   state.mode = kind;
@@ -117,6 +118,7 @@ function message(text) {
   toastTimer = setTimeout(() => (toast.textContent = ""), 5500);
 }
 function err(error) {
+  if (widgetID !== undefined && window.turnstile) { try { window.turnstile.reset(widgetID); } catch {} }
   message(error.message || String(error));
 }
 async function api(path, body = {}, binary = false) {
@@ -528,7 +530,8 @@ async function load() {
   if (state.target) {
     const [kind, id] = state.target.split("/");
     state.target = null;
-    if (get(kind === "invoice" ? "invoices" : "jobs", id)) {
+    if (kind === "application" && state.data.admin) { state.page = "applications"; state.detail = id; }
+    else if (get(kind === "invoice" ? "invoices" : "jobs", id)) {
       state.page = kind;
       state.detail = id;
       if (kind === "invoice" && !state.data.admin) await api("view", { id });
@@ -602,7 +605,58 @@ function policyText(p) {
 // which page function to call.
 // =============================================================================
 
+let botSiteKey = null, botConfigFailed = false, widgetID, botScript;
+function challengeMarkup() {
+  return botSiteKey ? '<div id="bot-challenge"></div>' : botConfigFailed ? '<p class="info">Security verification unavailable. Refresh and try again.</p>' : '';
+}
+function mountChallenge(action) {
+  if (widgetID !== undefined && window.turnstile) { try { window.turnstile.remove(widgetID); } catch {} widgetID = undefined; }
+  if (!botSiteKey) return;
+  const container = document.querySelector("#bot-challenge");
+  if (!container) return;
+  const mount = () => {
+    if (container.isConnected) widgetID = window.turnstile.render(container, {sitekey: botSiteKey, action, theme:"light"});
+  };
+  if (window.turnstile) mount();
+  else {
+    if (!botScript) botScript = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      script.onload = resolve; script.onerror = reject; document.head.appendChild(script);
+    });
+    botScript.then(mount).catch(() => message("Security verification failed to load. Refresh and try again."));
+  }
+}
+function challenge(action) {
+  if (botConfigFailed) throw new Error("Security verification unavailable. Refresh and try again.");
+  if (!botSiteKey) return "";
+  const token = window.turnstile?.getResponse(widgetID);
+  if (!token) throw new Error("Complete the security verification.");
+  return token;
+}
 function auth() {
+  if (state.mode === "apply" || state.mode === "application-confirm") {
+    const confirming = state.mode === "application-confirm";
+    root.innerHTML = '<div class="auth confirmation-auth"><main class="auth-main"><section class="panel"><h2>' +
+      (confirming ? "Verify your application" : "Work with us") + '</h2><p class="muted">' +
+      (confirming ? "Confirm your email to send your application to our team." : "Tell us about yourself and the property you would like staged. We will review your application after you verify your email.") +
+      '</p>' + (state.notice ? '<div class="info">'+e(state.notice)+'</div>' : '') +
+      form(confirming ? "application-confirm" : "application-submit", confirming ? '<p>'+e(state.email)+'</p>' :
+        field("Full name","name","","text",'required maxlength="120" autocomplete="name"') +
+        field("Email","email",state.email,"email",'required maxlength="254" autocomplete="email"') +
+        field("Phone","phone","","tel",'required maxlength="40" autocomplete="tel"') +
+        field("Company (optional)","company","","text",'maxlength="120" autocomplete="organization"') +
+        field("Property address","address","","text",'required maxlength="512"') +
+        '<label class="field">Tell us about your staging needs<textarea name="notes" maxlength="2000" rows="4"></textarea></label>'+
+        '<div class="application-trap" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off"></label></div>' +
+        (botSiteKey ? challengeMarkup() : '<p class="info">Online applications are temporarily unavailable. Please contact us directly.</p>'), confirming ? "Verify email" : "Submit application") +
+      '<div class="auth-links"><button data-action="auth-mode" data-id="login">Back to sign in</button></div></section></main></div>';
+    if (!confirming) {
+      mountChallenge("application-submit");
+      if (!botSiteKey) { const submit = document.querySelector('[data-form="application-submit"] button[type="submit"]'); if (submit) submit.disabled = true; }
+    }
+    return;
+  }
   if (state.mode === "confirm-email") {
     root.innerHTML = '<div class="auth confirmation-auth"><main class="auth-main"><section class="panel"><h2>Confirm your new email</h2><p class="muted">Confirm '+e(state.email)+' as your account email. You will need to sign in again using this address.</p>' +
       form("confirm-email", '<p>Your old email stays active until you confirm.</p>', "Confirm email address") +
@@ -659,7 +713,7 @@ function auth() {
       : "");
   const links =
     mode === "login"
-      ? '<button data-action="auth-mode" data-id="forgot">Forgot password?</button><button data-action="auth-mode" data-id="invite">I have an invitation</button>'
+      ? '<button data-action="auth-mode" data-id="forgot">Forgot password?</button><button data-action="auth-mode" data-id="invite">I have an invitation</button><button data-action="auth-mode" data-id="apply">Work with us</button>'
       : '<button data-action="auth-mode" data-id="login">Back to sign in</button>' +
         (forgot
           ? '<button data-action="auth-mode" data-id="reset">I have a reset code</button>'
@@ -674,7 +728,7 @@ function auth() {
     "</p>" +
     (state.notice ? '<div class="info">' + e(state.notice) + "</div>" : "") +
     '<form class="stack" data-form="auth">' +
-    fields +
+    fields + challengeMarkup() +
     '<button class="btn" type="submit">' +
     (forgot
       ? "Email reset link"
@@ -702,6 +756,7 @@ function auth() {
         '">Open this contract in the app</a></div>'
       : "") +
     "</section></main></div>";
+  mountChallenge(forgot ? "reset-request" : reset ? "reset-password" : "login");
 }
 
 // =============================================================================
@@ -716,6 +771,7 @@ const adminNav = [
   ["jobs", "Contracts"],
   ["invoices", "Invoices"],
   ["contacts", "Contacts"],
+  ["applications", "Applications"],
   ["calendar", "Calendar"],
   ["services", "Services"],
   ["items", "Inventory"],
@@ -818,6 +874,9 @@ function render() {
       break;
     case "invoice":
       content = invoiceDetail();
+      break;
+    case "applications":
+      content = applications();
       break;
     case "contacts":
       content = contacts();
@@ -948,6 +1007,7 @@ function dashboard() {
         "",
       ),
     ) +
+    (admin && dataList("applications").some(a=>a.status==="Pending") ? panel("Applications",btn(dataList("applications").filter(a=>a.status==="Pending").length+" pending applications","nav","applications","secondary")) : "") +
     '<div class="metrics">' +
     metric("Open contracts", open.length, "Current contracts") +
     metric("Awaiting approval", approvals.length, "Contracts to review") +
@@ -1761,6 +1821,17 @@ function contactsTable() {
             ? "No archived contacts."
             : "No active contacts.",
       );
+}
+function applications() {
+  const list = dataList("applications");
+  const pending = list.filter(a => a.status === "Pending");
+  const rows = items => items.map(a => '<section class="panel stack"><div class="section-head"><h3>'+e(a.name)+'</h3><span class="badge">'+e(a.status)+'</span></div>'+
+    '<p>'+e(a.email)+' · '+e(a.phone)+'</p><p>'+e(a.company)+'</p><p><strong>Property:</strong> '+e(a.address)+'</p><p class="muted">'+e(a.notes)+'</p>'+
+    (a.status === "Pending" ? '<div class="actions">'+btn("Approve & invite","application-approve",a.id,"")+btn("Reject","application-reject",a.id,"secondary")+'</div>' :
+      (a.contactID ? btn("View contact","contact",a.contactID,"secondary") : "") + (a.jobID ? btn("View contract","job",a.jobID,"secondary") : ""))+'</section>').join("");
+  return heading("Applications","Verified requests to work with Dwellings by Design.") +
+    panel("Pending ("+pending.length+")",rows(pending)||empty("No pending applications.")) +
+    panel("Reviewed",rows(list.filter(a=>a.status!=="Pending"))||empty("No reviewed applications."));
 }
 function contacts() {
   return (
@@ -4525,6 +4596,15 @@ async function routeClick(action, id) {
       state.code = "";
       auth();
       return;
+    case "application-approve":
+    case "application-reject": {
+      const approve = action === "application-approve";
+      if (!confirm(approve ? "Approve this application, create a contact and pending contract, and send an invitation?" : "Reject this application and notify the applicant?")) return;
+      const reply = await api("application-decision", {id, decision: approve ? "approve" : "reject"});
+      await refresh();
+      message(reply.emailError ? "Decision saved. Email failed: "+reply.emailError : approve ? "Approved. Invitation sent." : "Application rejected.");
+      return;
+    }
     case "logout":
       await api("logout");
       clearSession();
@@ -5224,11 +5304,22 @@ async function submit(formEl) {
       await done("Notification preferences saved.");
       return;
     }
+    case "application-submit": {
+      const reply = await api("application-submit", {...v, challenge:challenge("application-submit")});
+      state.mode = "login";
+      state.notice = reply.emailError ? "Unable to send verification email. Please try again later." : "If eligible, check your email to verify your application.";
+      auth();
+      return;
+    }
+    case "application-confirm":
+      await api("application-confirm", {email:state.email,code:state.code});
+      state.mode = "login"; state.code = ""; state.notice = "Email verified. Your application is awaiting review.";
+      auth(); return;
     case "auth": {
       state.email = v.email;
       state.code = v.code || "";
       if (state.mode === "forgot") {
-        await api("reset-request", { email: v.email });
+        await api("reset-request", { email: v.email, challenge:challenge("reset-request") });
         state.notice =
           "If this email has an account, check your inbox for a reset link.";
         state.mode = "login";
@@ -5239,7 +5330,7 @@ async function submit(formEl) {
         await api("reset-password", {
           email: v.email,
           code: v.code,
-          password: v.password,
+          password: v.password, challenge:challenge("reset-password"),
         });
         state.mode = "login";
         state.code = "";
@@ -5250,7 +5341,7 @@ async function submit(formEl) {
       await api("login", {
         email: v.email,
         password: v.password,
-        code: state.mode === "invite" ? v.code : "",
+        code: state.mode === "invite" ? v.code : "", challenge:challenge("login"),
       });
       state.mode = "login";
       state.code = "";
@@ -5975,6 +6066,9 @@ window.addEventListener("pageshow", (event) => {
   if (event.persisted && state.data) run(() => refresh());
 });
 async function start() {
+  try { botSiteKey = (await api("bot-config")).siteKey || null; }
+  catch { botConfigFailed = true; }
+
   try {
     const data = await api("logo");
     if (data.image)
