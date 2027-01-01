@@ -1,0 +1,6 @@
+.address-autocomplete { min-width: 0; grid-column: 1 / -1; }
+.address-autocomplete:has(.address-match-status:empty):has(.address-suggestions[hidden]) { display: none; }
+.address-match-status { color: var(--muted, #6c665d); font-size: .88rem; }
+.address-suggestions { display: grid; gap: .25rem; margin-top: .35rem; }
+.address-suggestions[hidden] { display: none; }
+.address-suggestions button { text-align: left; width: 100%; white-space: normal; font: inherit; }

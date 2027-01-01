@@ -198,7 +198,7 @@ function get(kind, id) {
   return dataList(kind).find((item) => item.id === id);
 }
 function name(id) {
-  return get("contacts", id)?.name || "Contact";
+  return get("contacts", id)?.name || "Client";
 }
 function address(job) {
   return job?.location?.address || job?.title || "Property";
@@ -770,7 +770,7 @@ const adminNav = [
   ["home", "Overview"],
   ["jobs", "Contracts"],
   ["invoices", "Invoices"],
-  ["contacts", "Contacts"],
+  ["contacts", "Clients"],
   ["applications", "Applications"],
   ["calendar", "Calendar"],
   ["services", "Services"],
@@ -827,13 +827,13 @@ function render() {
       )
       .join("") +
     '</nav><div class="account"><small>' +
-    e(admin ? "Administrator" : "Customer") +
+    e(admin ? "Administrator" : "Client") +
     "</small><p>" +
     e(state.data.email) +
     "</p>" +
     btn("Sign out", "logout") +
     '</div></aside><main class="main"><div class="topline"><span class="eyebrow">' +
-    (admin ? "Business portal" : "Customer portal") +
+    (admin ? "Business portal" : "Client portal") +
     '</span><div class="right">' +
     btn("Refresh", "refresh", "", "small secondary") +
     '</div></div><div id="content"></div></main></div><div class="dialog" id="dialog" hidden><section class="panel" role="dialog" aria-modal="true" aria-labelledby="dialog-title"><div class="dialog-head"><h2 id="dialog-title"></h2>' +
@@ -968,7 +968,7 @@ function contractCards(list) {
 
 function invoiceTable(list) {
   return table(
-    ["Invoice", "Customer / property", "Due date", "Status", "Amount"],
+    ["Invoice", "Client / property", "Due date", "Status", "Amount"],
     list.map((i) => [
       link(i.number, "invoice", i.id),
       e(state.data.admin ? name(i.customer) : address(get("jobs", i.job))),
@@ -1402,7 +1402,7 @@ function jobDetail() {
     contractTiming(j, dataList("bookings"), admin) +
     "</div>" +
     "</section>" +
-    panel("Customer", (j.contacts || []).map(id => {
+    panel("Client", (j.contacts || []).map(id => {
       const customer = get("contacts", id);
       if (!customer) return "";
       const phoneText = String(customer.phone || "").trim();
@@ -1731,7 +1731,7 @@ function invoiceDetail() {
     fact("Issued", date(i.date)) +
     fact("Due", date(i.due)) +
     fact("Terms", i.terms) +
-    fact("Customer", name(i.customer)) +
+    fact("Client", name(i.customer)) +
     "</div>" +
     linesTable(i.lines) +
     rows
@@ -1816,10 +1816,10 @@ function contactsTable() {
       )
     : empty(
         state.contactSearch.trim()
-          ? "No contacts match your search."
+          ? "No clients match your search."
           : state.contactArchived
-            ? "No archived contacts."
-            : "No active contacts.",
+            ? "No archived clients."
+            : "No active clients.",
       );
 }
 function applications() {
@@ -1828,7 +1828,7 @@ function applications() {
   const rows = items => items.map(a => '<section class="panel stack"><div class="section-head"><h3>'+e(a.name)+'</h3><span class="badge">'+e(a.status)+'</span></div>'+
     '<p>'+e(a.email)+' · '+e(a.phone)+'</p><p>'+e(a.company)+'</p><p><strong>Property:</strong> '+e(a.address)+'</p><p class="muted">'+e(a.notes)+'</p>'+
     (a.status === "Pending" ? '<div class="actions">'+btn("Approve & invite","application-approve",a.id,"")+btn("Reject","application-reject",a.id,"secondary")+'</div>' :
-      (a.contactID ? btn("View contact","contact",a.contactID,"secondary") : "") + (a.jobID ? btn("View contract","job",a.jobID,"secondary") : ""))+'</section>').join("");
+      (a.contactID ? btn("View client","contact",a.contactID,"secondary") : "") + (a.jobID ? btn("View contract","job",a.jobID,"secondary") : ""))+'</section>').join("");
   return heading("Applications","Verified requests to work with Dwellings by Design.") +
     panel("Pending ("+pending.length+")",rows(pending)||empty("No pending applications.")) +
     panel("Reviewed",rows(list.filter(a=>a.status!=="Pending"))||empty("No reviewed applications."));
@@ -1836,20 +1836,20 @@ function applications() {
 function contacts() {
   return (
     heading(
-      "Contacts",
-      "Manage customer accounts and invitations.",
-      btn("Add contact", "edit-contact", "", ""),
+      "Clients",
+      "Manage client accounts and invitations.",
+      btn("Add client", "edit-contact", "", ""),
     ) +
     panel(
-      "Customers",
-      '<div class="contact-filters"><label class="field contact-search">Search contacts<input type="search" name="contactSearch" data-contact-filter="search" value="' +
+      "Clients",
+      '<div class="contact-filters"><label class="field contact-search">Search clients<input type="search" name="contactSearch" data-contact-filter="search" value="' +
         e(state.contactSearch) +
         '" placeholder="Name, company, email or tags"></label><label class="check contact-archive"><input type="checkbox" data-contact-filter="archive" ' +
         (state.contactArchived ? "checked" : "") +
-        '>Archived contacts</label></div><p class="muted contact-count" id="contact-count" aria-live="polite">' +
+        '>Archived clients</label></div><p class="muted contact-count" id="contact-count" aria-live="polite">' +
         filteredContacts().length +
         " " +
-        (filteredContacts().length === 1 ? "contact" : "contacts") +
+        (filteredContacts().length === 1 ? "client" : "clients") +
         '</p><div id="contact-results">' +
         contactsTable() +
         "</div>",
@@ -1884,15 +1884,15 @@ function contactActionLinks(customer, emailLabel = "Message") {
 
 function contactDetail() {
   const c = get("contacts", state.detail);
-  if (!c) return heading("Contact unavailable");
+  if (!c) return heading("Client unavailable");
   const communication = state.data.admin ? contactActionLinks(c, "Email") : "";
   return (
-    btn("← Contacts", "nav", "contacts", "small secondary") +
+    btn("← Clients", "nav", "contacts", "small secondary") +
     '<div class="section">' +
     heading(
       c.name,
       c.company,
-      btn("Edit contact", "edit-contact", c.id) +
+      btn("Edit client", "edit-contact", c.id) +
         (!c.archived && !c.registered ? btn("Invite", "invite", c.id, "") : ""),
     ) +
     '</div><section class="panel">' +
@@ -2566,7 +2566,7 @@ function reportDrill(kind) {
           ? "New contracts"
           : kind.startsWith("stage:")
             ? kind.slice(6)
-            : "Contracts by customer";
+            : "Contracts by client";
     openDialog(
       title,
       table(
@@ -2923,10 +2923,10 @@ function reports() {
   );
 
   const customersHtml = panel(
-    "Contracts by customer",
+    "Contracts by client",
     customerRows.length
       ? table(
-          ["Customer", "Contracts"],
+          ["Client", "Contracts"],
           customerRows.map((r) => [
             link(r.contact.name, "contact", r.contact.id),
             link(r.count, "report-drill", "customer:" + r.contact.id),
@@ -2953,7 +2953,7 @@ function reports() {
     "Receivables",
     receivableRows.length
       ? table(
-          ["Customer", "Open invoices", "Open balance"],
+          ["Client", "Open invoices", "Open balance"],
           [
             ...receivableRows,
             [
@@ -3164,9 +3164,9 @@ const resetScopes = {
     "Deletes inventory, photos and assignments. Services and contracts remain.",
   ],
   contacts: [
-    "Delete all Contacts",
-    "DELETE CONTACTS",
-    "Deletes contacts and customer login access. Delete contracts and invoices first.",
+    "Delete all Clients",
+    "DELETE CLIENTS",
+    "Deletes clients and their login access. Delete contracts and invoices first.",
   ],
   all: [
     "Master Reset (DELETE ALL)",
@@ -3193,7 +3193,7 @@ const notificationEvents = [
   ["request", "New contract request"],
   ["approvalRequest", "Ready for approval"],
   ["approval", "Contract approved"],
-  ["readiness", "Customer confirms readiness"],
+  ["readiness", "Client confirms readiness"],
   ["schedule", "Staging / de-staging scheduled"],
   ["staging", "Staging complete"],
   ["expiry", "Contract expiration"],
@@ -3207,8 +3207,8 @@ const notificationEvents = [
 const notificationChannels = [
   ["adminEmail", "Admin email"],
   ["adminPush", "Admin app"],
-  ["customerEmail", "Customer email"],
-  ["customerPush", "Customer app"],
+  ["customerEmail", "Client email"],
+  ["customerPush", "Client app"],
 ];
 function notificationMessagePreview(preview) {
   if (!preview) return "";
@@ -3222,11 +3222,11 @@ function notificationMessagePreview(preview) {
     '<div class="stack section">' +
     (preview.admin ? line("Admin app & email", preview.admin) : "") +
     line(
-      preview.customerEmail ? "Customer app" : "Customer app & email",
+      preview.customerEmail ? "Client app" : "Client app & email",
       preview.customer,
     ) +
     (preview.customerEmail
-      ? "<details><summary>Customer email template</summary>" +
+      ? "<details><summary>Client email template</summary>" +
         line("Subject", preview.customerEmail.subject) +
         '<p class="muted preline">' +
         e(preview.customerEmail.body) +
@@ -3546,7 +3546,7 @@ function requestDialog() {
         area("Property access instructions", "propertyAccess", "") +
         area("Property notes", "propertyNotes", "") +
         baselineFilesInput() +
-        '<p class="muted">Your address will be sent to the staging team for verification.</p>',
+        '<p class="muted">Select an Apple Maps suggestion or enter your address manually.</p>',
       "Submit request",
     ),
   );
@@ -3569,7 +3569,7 @@ function contactEditor(id) {
   state.editor = c;
   const fees = c.lateFeePolicy || state.data.workflow || workflowDefaults;
   openDialog(
-    id ? "Edit contact" : "Add contact",
+    id ? "Edit client" : "Add client",
     form(
       "contact",
       '<div class="formgrid">' +
@@ -3589,7 +3589,7 @@ function contactEditor(id) {
           "usesBusinessTerms",
           c.usesBusinessTerms,
         ) +
-        check("Archive contact", "archived", c.archived) +
+        check("Archive client", "archived", c.archived) +
         '<p class="muted full">Archiving disables app and portal access and cancels pending notifications. Restoring allows a fresh sign-in and future notifications.</p>' +
         field(
           "Custom net days",
@@ -3609,7 +3609,7 @@ function contactEditor(id) {
         ) +
         '<div class="full"><h3>Custom late fee</h3><p class="muted">Applies only when using a custom billing policy. Existing quoted contracts stay unchanged.</p></div>' +
         check(
-          "Set or update contact-specific late fee",
+          "Set or update client-specific late fee",
           "customFee",
           !!c.lateFeePolicy,
         ) +
@@ -3664,7 +3664,7 @@ function contactEditor(id) {
         ) +
         check("Keep discounts when late", "grandfathered", !!c.grandfathered) +
         "</div>",
-      "Save contact",
+      "Save client",
     ),
   );
 }
@@ -3731,10 +3731,10 @@ function historicalContractEditor(id) {
   const details = j
     ? ""
     : select(
-        "Customer",
+        "Client",
         "contact",
         [
-          ["", "Choose customer"],
+          ["", "Choose client"],
           ...dataList("contacts")
             .filter((c) => !c.archived)
             .map((c) => [c.id, c.name]),
@@ -3830,9 +3830,9 @@ function jobEditor(id) {
     (c) => !c.archived || j.contacts.includes(c.id),
   );
   const cust = select(
-    "Billing contact",
+    "Billing client",
     "contact",
-    [["", "Choose a contact"], ...available.map((c) => [c.id, c.name])],
+    [["", "Choose a client"], ...available.map((c) => [c.id, c.name])],
     j.contacts[0],
     "required",
   );
@@ -3886,7 +3886,7 @@ function jobEditor(id) {
         ) +
         btn("Add service", "add-service") +
         btn("Custom line", "add-line") +
-        '</div><p class="muted">The server calculates square-foot pricing and preserves existing quoted service details. The service address syncs to the app immediately. You can verify the map pin in the iOS app.</p>' +
+        '</div><p class="muted">The server calculates square-foot pricing and preserves existing quoted service details. The service address syncs to the app immediately. Select an Apple Maps suggestion to include the map pin.</p>' +
         '<h3>Contract number and dates</h3>' + field("Contract number (optional)", "number", j.number) +
         (id ? '<p>Created ' + e(contractDate(j.date)) + '</p><p class="muted">Save any other edits before adjusting dates.</p>' + btn("Adjust contract dates", "adjust-dates", id) : ""),
       "Save contract",
@@ -4057,9 +4057,9 @@ function invoiceEditor(id) {
       "invoice-edit",
       '<div class="formgrid">' +
         select(
-          "Billing customer",
+          "Billing client",
           "customer",
-          [["", "Choose customer"], ...clients.map((c) => [c.id, c.name])],
+          [["", "Choose client"], ...clients.map((c) => [c.id, c.name])],
           i.customer,
           "required " + (i.job ? "disabled" : ""),
         ) +
@@ -4070,7 +4070,7 @@ function invoiceEditor(id) {
           "date",
           "required " + (i.job ? "readonly" : ""),
         ) +
-        '</div><p class="muted">Payment terms are taken from the customer or quoted contract. Linked invoices are created automatically by the existing staging workflow.</p><h3>Invoice lines</h3><div id="lines" class="stack">' +
+        '</div><p class="muted">Payment terms are taken from the client or quoted contract. Linked invoices are created automatically by the existing staging workflow.</p><h3>Invoice lines</h3><div id="lines" class="stack">' +
         (i.lines || []).map(lineEditor).join("") +
         '</div><div class="actions catalog-actions">' +
         select(
@@ -4136,8 +4136,8 @@ function bookingEditor(id) {
             '<label class="check"><input name="teamMembers" type="checkbox" value="' + e(a.email) + '"' +
             ((b.teamMembers || []).includes(a.email) ? " checked" : "") + '><span>' + e(a.name || a.email) + '</span></label>').join("") +
           '</fieldset>' +
-        check("Notify customer", "notifyCustomer", bookingNotice(b)) +
-        '<p class="muted">Delivery follows Manage notification settings. Other activities are visible to the customer only when notification is enabled.</p>' +
+        check("Notify client", "notifyCustomer", bookingNotice(b)) +
+        '<p class="muted">Delivery follows Manage notification settings. Other activities are visible to the client only when notification is enabled.</p>' +
         field(
           "Starts (device local time)",
           "start",
@@ -4599,7 +4599,7 @@ async function routeClick(action, id) {
     case "application-approve":
     case "application-reject": {
       const approve = action === "application-approve";
-      if (!confirm(approve ? "Approve this application, create a contact and pending contract, and send an invitation?" : "Reject this application and notify the applicant?")) return;
+      if (!confirm(approve ? "Approve this application, create a client and pending contract, and send an invitation?" : "Reject this application and notify the applicant?")) return;
       const reply = await api("application-decision", {id, decision: approve ? "approve" : "reject"});
       await refresh();
       message(reply.emailError ? "Decision saved. Email failed: "+reply.emailError : approve ? "Approved. Invitation sent." : "Application rejected.");
@@ -4846,7 +4846,7 @@ async function routeClick(action, id) {
       const body = text + " " + url.href;
       openDialog(
         "Share signature request",
-        "<p>Send this link to the customer. They must sign in to their own account to sign.</p>" +
+        "<p>Send this link to the client. They must sign in to their own account to sign.</p>" +
           '<textarea readonly rows="4">' +
           e(body) +
           '</textarea><div class="actions">' +
@@ -5080,7 +5080,7 @@ async function routeClick(action, id) {
       confirmDialog(
         id === "Approved" ? "Record manual approval" : "Update contract status",
         id === "Approved"
-          ? "Only continue if external customer approval has already been obtained. This records manual approval, not a digital signature."
+          ? "Only continue if external client approval has already been obtained. This records manual approval, not a digital signature."
           : "Move this contract to " + id + "?",
         "stage",
         id === "Active" ? area("Staging notes", "activityNotes") :
@@ -5153,7 +5153,7 @@ async function routeClick(action, id) {
       const invoice = get("invoices", id);
       const contact = get("contacts", invoice.customer);
       if (!contact || contact.archived || !contact.email)
-        throw new Error("Check the billing contact before sending.");
+        throw new Error("Check the billing client before sending.");
       const resend = invoice.status !== "Draft";
       const title = resend ? "Resend invoice" : "Send invoice";
       state.pending = { ...invoice, email: contact.email };
@@ -5258,6 +5258,7 @@ async function routeClick(action, id) {
 async function submit(formEl) {
   const v = formValues(formEl),
     kind = formEl.dataset.form;
+  const addressMatch = window.DDAddress?.match(formEl, kind === "job" ? "title" : "address") || null;
   switch (kind) {
     case "confirm-email": {
       await api("email-confirm", {email: state.email, code: state.code});
@@ -5269,7 +5270,7 @@ async function submit(formEl) {
       return;
     }
     case "customer-profile": {
-      await api("profile", {name:v.name,company:v.company,phone:v.phone,address:v.address});
+      await api("profile", {name:v.name,company:v.company,phone:v.phone,address:v.address, ...(addressMatch ? {addressVerified:true} : {})});
       await done("Profile updated.");
       return;
     }
@@ -5305,7 +5306,7 @@ async function submit(formEl) {
       return;
     }
     case "application-submit": {
-      const reply = await api("application-submit", {...v, challenge:challenge("application-submit")});
+      const reply = await api("application-submit", {...v, ...(addressMatch ? {location:addressMatch} : {}), challenge:challenge("application-submit")});
       state.mode = "login";
       state.notice = reply.emailError ? "Unable to send verification email. Please try again later." : "If eligible, check your email to verify your application.";
       auth();
@@ -5360,6 +5361,7 @@ async function submit(formEl) {
         action: "create",
         id: state.requestID,
         address: v.address,
+        ...(addressMatch ? {location:addressMatch} : {}),
         squareFeet: v.squareFeet ? number(v.squareFeet) : null,
         propertyAccess: v.propertyAccess,
         propertyNotes: v.propertyNotes,
@@ -5414,7 +5416,8 @@ async function submit(formEl) {
           }
         : null;
       c.grandfathered = !!v.grandfathered;
-      if (c.address !== state.editor.address) c.addressVerified = false;
+      if (addressMatch) c.addressVerified = true;
+      else if (c.address !== state.editor.address) c.addressVerified = false;
       if (!c.usesBusinessTerms && (v.customFee || state.editor.lateFeePolicy))
         c.lateFeePolicy = {
           lateFeeEnabled: !!v.lateFeeEnabled,
@@ -5434,7 +5437,7 @@ async function submit(formEl) {
       ])
         delete c[key];
       await change("contacts", c);
-      await done("Contact saved.");
+      await done("Client saved.");
       return;
     }
     case "import-existing": {
@@ -5443,6 +5446,7 @@ async function submit(formEl) {
         ...v,
         id,
         action: "importExisting",
+        ...(addressMatch ? {location:addressMatch} : {}),
         value: cents(v.value),
         createDraft: !!v.createDraft,
         notes: v.reason,
@@ -5492,9 +5496,9 @@ async function submit(formEl) {
         squareFeet: v.squareFeet ? number(v.squareFeet) : null,
         overridePrice: v.overridePrice === "" ? null : cents(v.overridePrice),
         location:
-          old.location && v.title.trim() === address(old)
+          addressMatch || (old.location && v.title.trim() === address(old)
             ? old.location
-            : { address: v.title.trim(), latitude: null, longitude: null },
+            : { address: v.title.trim(), latitude: null, longitude: null }),
       };
       await change("jobs", j);
       await done("Contract saved.");
@@ -5564,7 +5568,7 @@ async function submit(formEl) {
     case "invoice-edit": {
       const i = state.editor;
       const customer = get("contacts", v.customer || i.customer);
-      if (!customer) throw new Error("Choose a customer.");
+      if (!customer) throw new Error("Choose a client.");
       const entries = [...formEl.querySelectorAll("[data-line]")].map((el) => ({
         ...state.lineMap.get(el.dataset.line),
         title: el.querySelector("[name=lineTitle]").value.trim(),
@@ -5966,7 +5970,7 @@ root.addEventListener("input", (event) => {
   if (results && count) {
     const size = filteredContacts().length;
     results.innerHTML = contactsTable();
-    count.textContent = size + " " + (size === 1 ? "contact" : "contacts");
+    count.textContent = size + " " + (size === 1 ? "client" : "clients");
   }
 });
 root.addEventListener("change", (event) => {
