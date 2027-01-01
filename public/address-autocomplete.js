@@ -66,10 +66,10 @@
     input.closest("label").after(container);
     input.setAttribute("autocomplete", "off");
     input.setAttribute("aria-controls", list.id);
-    s = {container, status, list, generation:0, match:null, timer:null, controller:null};
+    s = {container, status, list, generation:0, selected:null, match:null, timer:null, controller:null};
     states.set(input, s);
     list.addEventListener("focusout", event => {
-      if (!container.contains(event.relatedTarget) && event.relatedTarget !== input) cancel(s);
+      if (!list.hidden && !container.contains(event.relatedTarget) && event.relatedTarget !== input) cancel(s);
     });
     list.addEventListener("keydown", event => {
       if (event.key === "Escape") {
@@ -89,51 +89,110 @@
   function cancel(s) {
     clearTimeout(s.timer);
     s.controller?.abort();
+    s.controller = null;
     s.generation++;
-    s.list.replaceChildren();
     s.list.hidden = true;
+    s.list.replaceChildren();
   }
   function active(input, s, generation) {
     return input.isConnected && s.generation === generation;
   }
-  function formatPlace(place) {
-    const number = place.subThoroughfare;
-    const street = place.thoroughfare;
+  function cleanAddress(value) {
+    return String(value || "").trim()
+      .replace(/(?:,\s*|\n)(?:United States(?: of America)?|USA|US|Canada)\s*$/i, "")
+      .replace(/\s*\n\s*/g, ", ").replace(/,\s*/g, ", ");
+  }
+  function addressText(place) {
+    const street = place.fullThoroughfare || [place.subThoroughfare, place.thoroughfare].filter(Boolean).join(" ");
     const city = place.locality;
     const state = place.administrativeAreaCode || place.administrativeArea;
     const zip = place.postCode;
+    if (street && /^\d/.test(street) && city && state) {
+      return [street, city, [state, zip].filter(Boolean).join(" ")].join(", ");
+    }
+    return cleanAddress(place.formattedAddress || (place.displayLines || []).join(", "));
+  }
+  function addressKey(address) {
+    // Only accept an enriched result for the chosen street and locality.
+    // Ignore ZIP and common street-suffix spelling differences.
+    return cleanAddress(address).toLowerCase()
+      .replace(/\b\d{5}(?:-\d{4})?\s*$/, "")
+      .replace(/\b(street|avenue|road|drive|lane|court|boulevard|place|circle|trail)\b/g,
+        suffix => ({street:"st",avenue:"ave",road:"rd",drive:"dr",lane:"ln",court:"ct",boulevard:"blvd",place:"pl",circle:"cir",trail:"trl"})[suffix])
+      .replace(/[^a-z0-9]/g, "");
+  }
+  function hasZip(address) {
+    return /\b\d{5}(?:-\d{4})?\s*$/.test(address);
+  }
+  function matchFor(place, address) {
     const latitude = place.coordinate?.latitude, longitude = place.coordinate?.longitude;
-    if (![number,street,city,state,zip].every(x => typeof x === "string" && x.trim())
+    // A city, street-only, or other approximate result must not create a pin.
+    if (!/^\d[^,]+,\s*[^,]+,\s*[^,]+/.test(address)
       || !Number.isFinite(latitude) || !Number.isFinite(longitude)
       || Math.abs(latitude)>90 || Math.abs(longitude)>180) return null;
-    return {address: [number+" "+street, city+", "+state+" "+zip].join(", "), latitude, longitude};
+    return {address, latitude, longitude};
+  }
+  function withUnit(address, original) {
+    const unit = original.match(/(?:^|\s)(?:apt\.?|apartment|unit|ste\.?|suite|#)\s*#?\s*[\w-]+(?=,|$)/i)?.[0].trim();
+    return unit && !address.toLowerCase().includes(unit.toLowerCase()) ?
+      address.replace(",", ", " + unit + ",") : address;
   }
   async function choose(input, s, search, result) {
+    const original = input.value;
+    const selected = addressText(result);
+    if (!selected) return;
     cancel(s);
     const generation = s.generation;
-    const original = input.value;
-    s.status.textContent = "Checking address…";
-    s.controller = new AbortController();
-    try {
-      const response = await search.search(result, {signal:s.controller.signal});
-      if (!active(input,s,generation) || input.value !== original) return;
-      const match = response.places?.map(formatPlace).find(Boolean);
-      if (!match) { s.status.textContent = "Choose a complete street address, including house number and ZIP."; return; }
-      // Input remains editable: any later edit invalidates the match.
-      const unit = original.match(/(?:^|\s)(?:apt\.?|apartment|unit|ste\.?|suite|#)\s*#?\s*[\w-]+(?=,|$)/i)?.[0].trim();
-      if (unit) match.address = match.address.replace(",", ", " + unit + ",");
-      input.value = match.address;
-      s.match = {...match, value: input.value};
-      s.status.textContent = "✓ Matched in Apple Maps";
-      input.focus();
-    } catch (error) {
-      if (active(input,s,generation)) s.status.textContent = "Could not match address. You can enter it manually.";
+    // The selected autocomplete response is already valid address text. Never
+    // make filling the field dependent on a separate Apple search succeeding.
+    function apply(place, address) {
+      input.value = withUnit(address, original);
+      s.selected = input.value;
+      const match = matchFor(place, address);
+      s.match = match ? {...match, address:input.value, value:input.value} : null;
     }
+    apply(result, selected);
+    const current = () => active(input,s,generation) && input.value === s.selected;
+    if (s.match && hasZip(selected)) {
+      s.status.textContent = "✓ Matched in Apple Maps";
+      return;
+    }
+    s.status.textContent = "Address selected. Looking up ZIP code and map pin…";
+    const controller = new AbortController();
+    s.controller = controller;
+    // MapKit supports both the completion and a plain address string. Retry
+    // the text when the completion lookup is rejected or returns no exact match.
+    for (const query of [result, selected]) {
+      if (!current()) return;
+      try {
+        const response = await search.search(query, {signal:controller.signal});
+        if (!current()) return;
+        const candidates = (response?.places || []).map(place => ({place, address:addressText(place)}))
+          .filter(({place,address}) => address && (addressKey(address) === addressKey(selected) ||
+             (result.id && place.id === result.id)));
+        const best = candidates.find(({place,address}) => matchFor(place,address) && hasZip(address)) ||
+          candidates.find(({place,address}) => matchFor(place,address));
+        if (best) {
+          // Do not replace an already available ZIP with a less complete result.
+          const address = hasZip(selected) && !hasZip(best.address) ? selected : best.address;
+          apply(best.place, address);
+          if (s.match && hasZip(address)) break;
+        }
+      } catch {
+        if (!current() || controller.signal.aborted) return;
+      }
+    }
+    if (!current()) return;
+    s.controller = null;
+    s.status.textContent = s.match ?
+      (hasZip(input.value) ? "✓ Matched in Apple Maps" : "✓ Matched in Apple Maps. Add ZIP code if needed.") :
+      "Address selected. Map pin unavailable; check the ZIP code if needed.";
   }
   function schedule(input) {
     const s = stateFor(input);
     cancel(s);
     s.match = null;
+    s.selected = null;
     s.status.textContent = "";
     const query = input.value.trim();
     if (query.length < 3) return;
@@ -147,6 +206,7 @@
         s.status.textContent = "Searching Apple Maps…";
         const response = await search.autocomplete(query, {signal:s.controller.signal});
         if (!active(input,s,generation) || document.activeElement !== input) return;
+        s.controller = null; // the completed autocomplete request no longer needs cancellation
         const results = (response.results || []).slice(0,5);
         s.status.textContent = results.length ? "Select an address to match it in Apple Maps." : "No matches. You can enter the address manually.";
         for (const result of results) {
@@ -154,6 +214,8 @@
           button.type = "button";
           button.textContent = (result.displayLines || []).join(", ");
           if (!button.textContent) continue;
+          // Prevent pointer focus from blurring/removing the suggestion before click (Safari).
+          button.addEventListener("pointerdown", event => event.preventDefault());
           button.addEventListener("click", () => choose(input,s,search,result));
           s.list.append(button);
         }
@@ -170,7 +232,7 @@
     if (!eligible(event.target)) return;
     const input = event.target;
     const s = stateFor(input);
-    if (input.value.trim() && !s.match && !s.list.childElementCount) schedule(input);
+    if (input.value.trim() && input.value !== s.selected && !s.list.childElementCount) schedule(input);
   });
   document.addEventListener("focusout", event => {
     if (!eligible(event.target)) return;
