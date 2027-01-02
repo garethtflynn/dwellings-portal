@@ -1370,3 +1370,16 @@ img, canvas, iframe { max-width: 100%; }
 
 .application-trap { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 #bot-challenge { max-width: 100%; }
+
+/* Center the desktop portal as a single frame. */
+@media (min-width: 901px) {
+  .layout,
+  .auth {
+    width: 100%;
+    max-width: 1730px;
+    margin-inline: auto;
+  }
+  .main {
+    margin-inline: auto;
+  }
+}
