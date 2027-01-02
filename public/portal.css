@@ -1383,3 +1383,14 @@ img, canvas, iframe { max-width: 100%; }
     margin-inline: auto;
   }
 }
+
+/* Work with us application */
+.auth-main .panel.application-form { width: min(100%, 680px); }
+.application-form h3 { font-size: 18px; margin-top: 10px; }
+.application-form [data-application-experience][hidden] { display: none; }
+.application-responses strong { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Paid invoice date filter */
+.paid-invoice-filters { display: grid; gap: 12px; margin-bottom: 18px; }
+.paid-invoice-filters form { margin: 0; }
+.paid-invoice-filters .formgrid { max-width: 520px; }

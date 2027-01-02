@@ -54,12 +54,21 @@
       "destination": "https://grootservices.com/dwellingsbydesign/gallery/:id"
     },
     {
-      "source": "/dwellingsbydesign/portal",
-      "destination": "/index.html"
-    },
-    {
       "source": "/dwellingsbydesign/portal/:asset",
       "destination": "/:asset"
+    }
+  ],
+  "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/dwellingsbydesign/portal",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/dwellingsbydesign/portal/index.html",
+      "destination": "/",
+      "permanent": false
     }
   ]
 }

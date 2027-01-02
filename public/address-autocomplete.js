@@ -5,7 +5,7 @@
   "use strict";
   const states = new WeakMap();
   const forms = new Set(["application-submit", "customer-profile", "contact", "business", "request", "import-existing", "job"]);
-  const selector = 'input[name="address"]:not([type="hidden"]), textarea[name="address"], input[name="title"]';
+  const selector = 'input[name="address"]:not([type="hidden"]), textarea[name="address"], input[name="billingAddress"], input[name="title"]';
   let searchPromise;
   let sequence = 0;
 
@@ -45,7 +45,8 @@
   }
   function eligible(input) {
     return input?.matches?.(selector) && forms.has(input.form?.dataset.form) &&
-      (input.name !== "title" || input.form.dataset.form === "job");
+      (input.name !== "title" || input.form.dataset.form === "job") &&
+      (input.name !== "billingAddress" || input.form.dataset.form === "application-submit");
   }
   function stateFor(input) {
     let s = states.get(input);
